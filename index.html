@@ -53,7 +53,7 @@ const qs=()=>{try{return JSON.parse(localStorage.getItem('pk'))||{}}catch(x){ret
 let sbClient=null,cloudReady=false,cloudBusy=false,cloudTimer=null;
 const CLOUD_ROW='clinic-main',CLOUD_LOCAL_TS='pkb_cloud_local_updated',CLOUD_DIRTY_TS='pkb_cloud_dirty';
 const cloudStatus=m=>{const n=$('#cloudStatus');if(n)n.textContent='☁ '+m};
-const cloudSnapshot=()=>{const app={...P};delete app.users;return {schema:1,app,clinic:qs()};};
+const cloudSnapshot=()=>({schema:1,app:{...P},clinic:qs()});
 const cloudPush=async()=>{
  if(!sbClient||!cloudReady||cloudBusy)return;
  cloudBusy=true;cloudStatus('Đang sao lưu…');
@@ -79,9 +79,10 @@ const cloudPullOrPush=async()=>{
   if(localTs>remoteTs){await cloudPush();return;}
   const payload=data.payload||{};
   if(payload.schema!==1||!payload.app||typeof payload.app!=='object')throw new Error('Dữ liệu sao lưu không đúng định dạng');
-  const localUsers=P.users;P={...P,...payload.app,users:localUsers};P.ann=P.ann||{};P.shifts=P.shifts||{};P.appts=Array.isArray(P.appts)?P.appts:[];P.audit=Array.isArray(P.audit)?P.audit:[];
+  const cloudHasUsers=Array.isArray(payload.app.users);P={...P,...payload.app,users:cloudHasUsers?payload.app.users:(P.users||[])};P.ann=P.ann||{};P.shifts=P.shifts||{};P.appts=Array.isArray(P.appts)?P.appts:[];P.audit=Array.isArray(P.audit)?P.audit:[];
   try{localStorage.setItem(KEY,JSON.stringify(P));if(payload.clinic&&typeof payload.clinic==='object')localStorage.setItem('pk',JSON.stringify(payload.clinic));}catch(e){throw new Error('Không đủ bộ nhớ trình duyệt để khôi phục dữ liệu')}
   localStorage.setItem(CLOUD_LOCAL_TS,String(Math.max(Date.now(),remoteTs)));localStorage.removeItem(CLOUD_DIRTY_TS);
+  if(!cloudHasUsers){await cloudPush();return;}
   cloudStatus('Đã tải dữ liệu mới nhất');render();head();
  }catch(err){console.error('Supabase restore:',err);cloudStatus('Lỗi đồng bộ: '+(err.message||'không xác định'));}
 };
